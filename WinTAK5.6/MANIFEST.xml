@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<wintakPluginPackage>
+  <metadata>
+    <id>WMDPlotter</id>
+    <version>1.0.0</version>
+    <sdkVersion>5.6.0.151</sdkVersion>
+    <takVariants>
+    </takVariants>
+    <description>WMD Plotter: pull live CBRN hazard overlays (plume, blast, radiation, dense gas, ERG zones) from a WMD Plotter server and plot them on the map. Companion to the ATAK WMD Plotter plugin.</description>
+    <dependencies>
+    </dependencies>
+  </metadata>
+</wintakPluginPackage>

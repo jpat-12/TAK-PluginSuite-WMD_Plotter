@@ -1,0 +1,123 @@
+<UserControl x:Class="WMDPlotter.Views.WmdPlotterView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:vm="clr-namespace:WMDPlotter.ViewModels"
+             mc:Ignorable="d"
+             d:DesignHeight="620" d:DesignWidth="340"
+             Background="#FF0A0A0A"
+             Foreground="#FFFFFFFF">
+
+    <UserControl.Resources>
+        <!-- Colors mirror the ATAK plugin's res/values/colors.xml -->
+        <SolidColorBrush x:Key="Surface" Color="#FF161616" />
+        <SolidColorBrush x:Key="Border" Color="#FF2A2A2A" />
+        <SolidColorBrush x:Key="InputBg" Color="#FF1C1C1C" />
+        <SolidColorBrush x:Key="Accent" Color="#FF0099CC" />
+        <SolidColorBrush x:Key="TextPrimary" Color="#FFFFFFFF" />
+        <SolidColorBrush x:Key="TextSecondary" Color="#FFAEB4B8" />
+        <SolidColorBrush x:Key="TextMuted" Color="#FF7A7A7A" />
+
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="{StaticResource InputBg}" />
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Border}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="6,4" />
+            <Setter Property="Margin" Value="0,4,0,0" />
+            <Setter Property="CaretBrush" Value="{StaticResource TextPrimary}" />
+        </Style>
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{StaticResource TextSecondary}" />
+            <Setter Property="Margin" Value="0,8,0,0" />
+        </Style>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource Surface}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Border}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="12" />
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+        <Style x:Key="SectionHeader" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource TextMuted}" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Margin" Value="0,6,0,0" />
+        </Style>
+        <Style x:Key="PrimaryButton" TargetType="Button">
+            <Setter Property="Background" Value="{StaticResource Accent}" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="Margin" Value="0,8,0,0" />
+        </Style>
+        <Style x:Key="SecondaryButton" TargetType="Button">
+            <Setter Property="Background" Value="{StaticResource InputBg}" />
+            <Setter Property="Foreground" Value="{StaticResource TextSecondary}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Border}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="Margin" Value="0,8,0,0" />
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="16">
+        <StackPanel>
+            <TextBlock Text="WMD Plotter" Foreground="{StaticResource TextPrimary}"
+                       FontSize="18" FontWeight="Bold" />
+            <TextBlock Text="Pull live CBRN hazard overlays from a WMD Plotter server."
+                       Foreground="{StaticResource TextSecondary}" FontSize="12"
+                       TextWrapping="Wrap" Margin="0,4,0,12" />
+
+            <!-- Server card -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Server" Style="{StaticResource SectionHeader}" />
+
+                    <TextBlock Text="Server URL (e.g. https://wmd.example.com)" Style="{StaticResource Hint}" />
+                    <TextBox Text="{Binding ServerUrl, UpdateSourceTrigger=LostFocus}" />
+
+                    <TextBlock Text="Feed token (WMD Plotter → Export → Google Earth link)" Style="{StaticResource Hint}" />
+                    <TextBox Text="{Binding FeedToken, UpdateSourceTrigger=LostFocus}" />
+
+                    <CheckBox Content="Allow self-signed TLS certificate"
+                              IsChecked="{Binding AllowSelfSigned}" />
+
+                    <Button Content="Test connection" Style="{StaticResource SecondaryButton}"
+                            Command="{Binding TestConnectionCommand}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Overlays card -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Overlays" Style="{StaticResource SectionHeader}" />
+
+                    <Button Content="Fetch &amp; plot overlays" Style="{StaticResource PrimaryButton}"
+                            Command="{Binding FetchCommand}" />
+                    <Button Content="Clear plotted overlays" Style="{StaticResource SecondaryButton}"
+                            Command="{Binding ClearCommand}" />
+
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0" VerticalAlignment="Center">
+                        <CheckBox Content="Auto-refresh every" IsChecked="{Binding AutoRefresh}"
+                                  VerticalAlignment="Center" Margin="0" />
+                        <TextBox Text="{Binding IntervalSeconds}" Width="52" Margin="8,0,8,0"
+                                 VerticalAlignment="Center" />
+                        <TextBlock Text="seconds" Foreground="{StaticResource TextSecondary}"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="{Binding StatusText}" Foreground="{StaticResource TextSecondary}"
+                       FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
