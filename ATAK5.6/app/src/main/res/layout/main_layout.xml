@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/fl_bg_root"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="@dimen/fl_space_lg">
+
+        <!-- Header -->
+        <TextView
+            style="@style/FL.Text.Title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/app_name" />
+
+        <TextView
+            style="@style/FL.Text.Body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/fl_space_xs"
+            android:text="Pull live CBRN hazard overlays from a WMD Plotter server." />
+
+        <!-- Connection card -->
+        <LinearLayout
+            style="@style/FL.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/fl_space_md"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/FL.Text.SectionHeader"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Server" />
+
+            <TextView
+                style="@style/FL.Text.Hint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/fl_space_xs"
+                android:text="Server URL (e.g. https://wmd.example.com)" />
+
+            <EditText
+                android:id="@+id/et_server"
+                style="@style/FL.Input"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/fl_space_xs"
+                android:inputType="textUri"
+                android:hint="https://your.wmd.server" />
+
+            <TextView
+                style="@style/FL.Text.Hint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/fl_space_sm"
+                android:text="Feed token (WMD Plotter → Export → Google Earth link)" />
+
+            <EditText
+                android:id="@+id/et_token"
+                style="@style/FL.Input"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/fl_space_xs"
+                android:inputType="text"
+                android:hint="feed token from /kml/live/&lt;token&gt;.kml" />
+
+            <CheckBox
+                android:id="@+id/cb_self_signed"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/fl_space_sm"
+                android:textColor="@color/fl_text_secondary"
+                android:textSize="@dimen/fl_text_body"
+                android:text="Allow self-signed TLS certificate" />
+
+            <Button
+                android:id="@+id/btn_test"
+                style="@style/FL.Button.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/fl_space_sm"
+                android:text="Test connection" />
+        </LinearLayout>
+
+        <!-- Plot card -->
+        <LinearLayout
+            style="@style/FL.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/fl_space_md"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/FL.Text.SectionHeader"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Overlays" />
+
+            <Button
+                android:id="@+id/btn_fetch"
+                style="@style/FL.Button.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/fl_space_sm"
+                android:text="Fetch &amp; plot overlays" />
+
+            <Button
+                android:id="@+id/btn_download"
+                style="@style/FL.Button.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/fl_space_sm"
+                android:text="Import TAK data package" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/fl_space_sm"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <CheckBox
+                    android:id="@+id/cb_auto"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/fl_text_secondary"
+                    android:textSize="@dimen/fl_text_body"
+                    android:text="Auto-refresh every" />
+
+                <EditText
+                    android:id="@+id/et_interval"
+                    style="@style/FL.Input"
+                    android:layout_width="60dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="@dimen/fl_space_sm"
+                    android:layout_marginRight="@dimen/fl_space_sm"
+                    android:inputType="number"
+                    android:text="60" />
+
+                <TextView
+                    style="@style/FL.Text.Body"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="seconds" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Status -->
+        <TextView
+            android:id="@+id/tv_status"
+            style="@style/FL.Text.Status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/fl_space_md"
+            android:text="Idle." />
+
+    </LinearLayout>
+</ScrollView>

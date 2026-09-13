@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WMD Plotter</string>
+    <string name="app_desc">CBRN hazard overlay viewer for ATAK — pull live plume, blast, radiation, dense-gas and ERG zones from a WMD Plotter server and plot them on the map.</string>
+</resources>
