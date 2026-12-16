@@ -11,14 +11,15 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
 
 import javax.net.ssl.HostnameVerifier;
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLException;
 import javax.net.ssl.SSLSession;
 import javax.net.ssl.TrustManager;
-import javax.net.ssl.X509TrustManager;
 
 /**
  * Minimal HTTP client for a WMD Plotter server
@@ -36,9 +37,10 @@ import javax.net.ssl.X509TrustManager;
  *       surfaced to the user rather than thrown.</li>
  * </ul>
  *
- * <p>Networking uses {@link HttpURLConnection} only — no third-party HTTP dependency. Self
- * signed TLS (common on field TAK/VPS deployments) can be allowed per the {@code allowSelfSigned}
- * flag; when off, standard certificate validation applies.
+ * <p>Networking uses {@link HttpURLConnection} only — no third-party HTTP dependency. Standard
+ * certificate validation always applies. For a server with a self-signed certificate the operator
+ * can pin that server's certificate fingerprint (see {@link CertPinning}); the pin is accepted
+ * only for that server and only on an exact match.
  */
 final class WmdPlotterClient {
 
@@ -47,10 +49,27 @@ final class WmdPlotterClient {
     private static final int CONNECT_TIMEOUT_MS = 10_000;
     private static final int READ_TIMEOUT_MS    = 20_000;
 
-    private final boolean allowSelfSigned;
+    /** SHA-256 fingerprint the operator pinned for this server, or null for none. */
+    private final String pinnedSha256;
 
-    WmdPlotterClient(boolean allowSelfSigned) {
-        this.allowSelfSigned = allowSelfSigned;
+    WmdPlotterClient(String pinnedSha256) {
+        this.pinnedSha256 = CertPinning.normalizeFingerprint(pinnedSha256).isEmpty()
+                ? null : pinnedSha256;
+    }
+
+    /** Outcome of {@link #probeCertificate(String)}. */
+    static final class CertProbe {
+        final boolean trustedBySystem;
+        final String fingerprint;   // SHA-256 of the presented leaf certificate, or null
+        final String subject;       // subject DN of the presented leaf certificate, or null
+        final String error;         // set when no certificate could be read
+
+        CertProbe(boolean trustedBySystem, String fingerprint, String subject, String error) {
+            this.trustedBySystem = trustedBySystem;
+            this.fingerprint = fingerprint;
+            this.subject = subject;
+            this.error = error;
+        }
     }
 
     /** Result of a health probe. */
@@ -189,6 +208,48 @@ final class WmdPlotterClient {
         }
     }
 
+    /**
+     * Connect to an https server and report the leaf certificate it presents, without trusting
+     * it: the handshake still applies normal validation. Used to show the operator a fingerprint
+     * to confirm before pinning it.
+     */
+    static CertProbe probeCertificate(String base) {
+        if (!CertPinning.isHttps(base)) {
+            return new CertProbe(false, null, null, "Certificate pinning applies to https:// servers only.");
+        }
+        HttpsURLConnection conn = null;
+        CertPinning.CapturingTrustManager capture;
+        try {
+            capture = new CertPinning.CapturingTrustManager(CertPinning.systemTrustManager());
+            SSLContext sc = SSLContext.getInstance("TLS");
+            sc.init(null, new TrustManager[]{capture}, null);
+            conn = (HttpsURLConnection) new URL(base + "/api/health").openConnection();
+            conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
+            conn.setReadTimeout(READ_TIMEOUT_MS);
+            conn.setInstanceFollowRedirects(false);
+            conn.setSSLSocketFactory(sc.getSocketFactory());
+            try {
+                conn.connect();
+            } catch (SSLException expectedForSelfSigned) {
+                // Normal validation rejected the chain; the leaf was still captured.
+            }
+        } catch (Exception e) {
+            return new CertProbe(false, null, null, describe(e));
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+        X509Certificate leaf = capture.leaf;
+        if (leaf == null) {
+            return new CertProbe(false, null, null, "The server did not present a certificate.");
+        }
+        try {
+            return new CertProbe(capture.trustedBySystem, CertPinning.sha256Fingerprint(leaf),
+                    leaf.getSubjectX500Principal().getName(), null);
+        } catch (Exception e) {
+            return new CertProbe(false, null, null, describe(e));
+        }
+    }
+
     // ── internals ───────────────────────────────────────────────────────────
 
     private HttpURLConnection open(String url) throws IOException {
@@ -197,8 +258,8 @@ final class WmdPlotterClient {
         conn.setReadTimeout(READ_TIMEOUT_MS);
         conn.setRequestMethod("GET");
         conn.setInstanceFollowRedirects(true);
-        if (allowSelfSigned && conn instanceof HttpsURLConnection) {
-            applyTrustAll((HttpsURLConnection) conn);
+        if (pinnedSha256 != null && conn instanceof HttpsURLConnection) {
+            applyPin((HttpsURLConnection) conn, pinnedSha256);
         }
         return conn;
     }
@@ -219,35 +280,42 @@ final class WmdPlotterClient {
 
     private static String describe(Exception e) {
         String m = e.getMessage();
-        if (m == null || m.isEmpty()) return e.getClass().getSimpleName();
+        if (m == null || m.isEmpty()) m = e.getClass().getSimpleName();
+        if (e instanceof SSLException) {
+            return "TLS certificate not trusted (" + m + "). If this is your own server with a "
+                    + "self-signed certificate, use \"Trust this server's certificate\".";
+        }
         return m;
     }
 
     /**
-     * Install an all-trusting TrustManager + hostname verifier on a single connection. Used only
-     * when the operator explicitly opts into self-signed TLS for their own server.
+     * Validate this connection normally, and additionally accept the one certificate the
+     * operator pinned for this server. Hostname checks fall back to the pin for the same reason:
+     * self-signed field certificates often lack a matching name (e.g. a bare IP address).
      */
-    private static void applyTrustAll(HttpsURLConnection conn) {
+    private static void applyPin(HttpsURLConnection conn, final String pin) throws IOException {
         try {
-            TrustManager[] trustAll = new TrustManager[]{
-                    new X509TrustManager() {
-                        @Override public void checkClientTrusted(X509Certificate[] c, String a) { }
-                        @Override public void checkServerTrusted(X509Certificate[] c, String a) { }
-                        @Override public X509Certificate[] getAcceptedIssuers() {
-                            return new X509Certificate[0];
-                        }
-                    }
-            };
             SSLContext sc = SSLContext.getInstance("TLS");
-            sc.init(null, trustAll, new java.security.SecureRandom());
+            sc.init(null, new TrustManager[]{
+                    new CertPinning.PinnedTrustManager(CertPinning.systemTrustManager(), pin)
+            }, null);
             conn.setSSLSocketFactory(sc.getSocketFactory());
-            conn.setHostnameVerifier(new HostnameVerifier() {
-                @Override public boolean verify(String hostname, SSLSession session) {
-                    return true;
-                }
-            });
         } catch (Exception e) {
-            Log.w(TAG, "trust-all setup failed; using default TLS", e);
+            // Fail closed: never fall back to a weaker trust setup.
+            throw new IOException("Could not set up certificate pinning: " + describe(e), e);
         }
+        final HostnameVerifier standard = HttpsURLConnection.getDefaultHostnameVerifier();
+        conn.setHostnameVerifier(new HostnameVerifier() {
+            @Override public boolean verify(String hostname, SSLSession session) {
+                if (standard.verify(hostname, session)) return true;
+                try {
+                    Certificate[] peer = session.getPeerCertificates();
+                    return peer.length > 0 && peer[0] instanceof X509Certificate
+                            && CertPinning.matches((X509Certificate) peer[0], pin);
+                } catch (Exception e) {
+                    return false;
+                }
+            }
+        });
     }
 }

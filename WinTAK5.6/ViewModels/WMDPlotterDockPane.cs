@@ -63,7 +63,13 @@ namespace WMDPlotter.ViewModels
         public string ServerUrl
         {
             get => _settings.ServerUrl;
-            set { _settings.ServerUrl = value; RaisePropertyChanged(nameof(ServerUrl)); Persist(); }
+            set
+            {
+                _settings.ServerUrl = value;
+                RaisePropertyChanged(nameof(ServerUrl));
+                RaisePropertyChanged(nameof(TrustPinnedCertificate));
+                Persist();
+            }
         }
 
         public string FeedToken
@@ -72,10 +78,20 @@ namespace WMDPlotter.ViewModels
             set { _settings.FeedToken = value; RaisePropertyChanged(nameof(FeedToken)); Persist(); }
         }
 
-        public bool AllowSelfSigned
+        /// <summary>
+        /// Whether the current server has an operator-pinned certificate. Checking it reads the
+        /// certificate the server presents and asks the operator to confirm its fingerprint;
+        /// unchecking removes the pin. Off by default, and per server.
+        /// </summary>
+        public bool TrustPinnedCertificate
         {
-            get => _settings.AllowSelfSigned;
-            set { _settings.AllowSelfSigned = value; RaisePropertyChanged(nameof(AllowSelfSigned)); Persist(); }
+            get => PinFor(WmdPlotterClient.NormalizeBase(ServerUrl)) != null;
+            set
+            {
+                if (value) _ = BeginPinningAsync();
+                else RemovePin();
+                RaisePropertyChanged(nameof(TrustPinnedCertificate));
+            }
         }
 
         public int IntervalSeconds
@@ -115,7 +131,7 @@ namespace WMDPlotter.ViewModels
             if (string.IsNullOrEmpty(baseUrl)) { StatusText = "Enter a server URL first."; return; }
 
             StatusText = "Testing " + baseUrl + " …";
-            var client = new WmdPlotterClient(AllowSelfSigned);
+            var client = new WmdPlotterClient(PinFor(baseUrl));
             var h = await client.HealthAsync(baseUrl);
             StatusText = h.Reachable ? "Connected — " + h.Message : "Not reachable — " + h.Message;
         }
@@ -132,7 +148,7 @@ namespace WMDPlotter.ViewModels
                 if (string.IsNullOrEmpty(token)) { StatusText = "Enter a feed token (Export → Google Earth in WMD Plotter)."; return; }
 
                 if (!silent) StatusText = "Fetching overlays …";
-                var client = new WmdPlotterClient(AllowSelfSigned);
+                var client = new WmdPlotterClient(PinFor(baseUrl));
                 var kml = await client.FetchLiveKmlAsync(baseUrl, token);
                 var shapes = KmlParser.Parse(kml);
                 if (shapes.Count == 0) { StatusText = "Feed returned no plottable shapes."; return; }
@@ -156,6 +172,67 @@ namespace WMDPlotter.ViewModels
             finally
             {
                 Interlocked.Exchange(ref _busy, 0);
+            }
+        }
+
+        // ── Per-server certificate pinning ──────────────────────────────────────────
+
+        private string PinFor(string baseUrl)
+        {
+            var host = CertPinning.HostOf(baseUrl);
+            if (host.Length == 0 || _settings.PinnedCertificates == null) return null;
+            return _settings.PinnedCertificates.TryGetValue(host, out var pin) ? pin : null;
+        }
+
+        private void RemovePin()
+        {
+            var host = CertPinning.HostOf(WmdPlotterClient.NormalizeBase(ServerUrl));
+            if (host.Length > 0 && _settings.PinnedCertificates != null && _settings.PinnedCertificates.Remove(host))
+            {
+                Persist();
+                StatusText = "Certificate pin removed — normal certificate validation only.";
+            }
+        }
+
+        private async Task BeginPinningAsync()
+        {
+            var baseUrl = WmdPlotterClient.NormalizeBase(ServerUrl);
+            var host = CertPinning.HostOf(baseUrl);
+            if (host.Length == 0) { StatusText = "Enter a server URL first."; return; }
+
+            StatusText = "Reading certificate from " + host + " …";
+            var probe = await WmdPlotterClient.ProbeCertificateAsync(baseUrl);
+            if (probe.Error != null)
+                StatusText = "Could not read certificate — " + probe.Error;
+            else if (probe.TrustedBySystem)
+                StatusText = "Certificate for " + host + " is already trusted; no pin needed.";
+            else
+                RunOnUi(() => ConfirmPin(host, probe));
+            RunOnUi(() => RaisePropertyChanged(nameof(TrustPinnedCertificate)));
+        }
+
+        private void ConfirmPin(string host, CertProbeResult probe)
+        {
+            var msg = "WARNING: " + host + " presented a certificate that this computer does not trust.\n\n"
+                + "Only continue if this is your own WMD Plotter server and the fingerprint below matches "
+                + "the one from your server administrator. Trusting the wrong certificate lets someone "
+                + "intercept your feed token and alter the hazard overlays.\n\n"
+                + "Subject: " + probe.Subject + "\n\nSHA-256:\n" + probe.Fingerprint + "\n\n"
+                + "The pin applies to " + host + " only. If the server's certificate changes, "
+                + "connections fail until you pin again.\n\nTrust this certificate for " + host + "?";
+            var answer = MessageBox.Show(msg, "WMD Plotter — trust this server's certificate?",
+                MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+            if (answer == MessageBoxResult.Yes)
+            {
+                if (_settings.PinnedCertificates == null)
+                    _settings.PinnedCertificates = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                _settings.PinnedCertificates[host] = probe.Fingerprint;
+                Persist();
+                StatusText = "Pinned certificate for " + host + ".";
+            }
+            else
+            {
+                StatusText = "Not pinned — normal certificate validation only.";
             }
         }
 

@@ -2,10 +2,13 @@ package com.atakmap.android.wmdplotter;
 
 import android.content.Context;
 import android.content.Intent;
+import android.app.AlertDialog;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.Button;
@@ -51,7 +54,10 @@ public class WmdPlotterDropDownReceiver extends DropDownReceiver
     private static final String PREFS_NAME        = "wmdplotter_prefs";
     private static final String PREF_SERVER_URL   = "server_url";
     private static final String PREF_FEED_TOKEN   = "feed_token";
-    private static final String PREF_SELF_SIGNED  = "allow_self_signed";
+    /** Legacy global trust-all toggle; removed on save and never read. */
+    private static final String PREF_LEGACY_SELF_SIGNED = "allow_self_signed";
+    /** Per-server pinned certificate: key prefix + lower-case host, value SHA-256 fingerprint. */
+    private static final String PREF_CERT_PIN_PREFIX = "cert_pin.";
     private static final String PREF_AUTO_REFRESH = "auto_refresh";
     private static final String PREF_INTERVAL_SEC = "interval_sec";
 
@@ -79,7 +85,9 @@ public class WmdPlotterDropDownReceiver extends DropDownReceiver
     private EditText etServer;
     private EditText etToken;
     private EditText etInterval;
-    private CheckBox cbSelfSigned;
+    private CheckBox cbPinCert;
+    /** Set while the code (not the operator) changes cbPinCert, so the listener ignores it. */
+    private boolean syncingPinBox;
     private CheckBox cbAuto;
     private TextView tvStatus;
 
@@ -98,7 +106,7 @@ public class WmdPlotterDropDownReceiver extends DropDownReceiver
         etServer     = mainView.findViewById(R.id.et_server);
         etToken      = mainView.findViewById(R.id.et_token);
         etInterval   = mainView.findViewById(R.id.et_interval);
-        cbSelfSigned = mainView.findViewById(R.id.cb_self_signed);
+        cbPinCert    = mainView.findViewById(R.id.cb_pin_cert);
         cbAuto       = mainView.findViewById(R.id.cb_auto);
         tvStatus     = mainView.findViewById(R.id.tv_status);
     }
@@ -106,7 +114,7 @@ public class WmdPlotterDropDownReceiver extends DropDownReceiver
     private void restorePrefs() {
         etServer.setText(prefs.getString(PREF_SERVER_URL, ""));
         etToken.setText(prefs.getString(PREF_FEED_TOKEN, ""));
-        cbSelfSigned.setChecked(prefs.getBoolean(PREF_SELF_SIGNED, true));
+        syncPinBox();
         cbAuto.setChecked(prefs.getBoolean(PREF_AUTO_REFRESH, false));
         etInterval.setText(String.valueOf(prefs.getInt(PREF_INTERVAL_SEC, DEFAULT_INTERVAL_SEC)));
     }
@@ -115,7 +123,7 @@ public class WmdPlotterDropDownReceiver extends DropDownReceiver
         prefs.edit()
                 .putString(PREF_SERVER_URL, WmdPlotterClient.normalizeBase(etServer.getText().toString()))
                 .putString(PREF_FEED_TOKEN, etToken.getText().toString().trim())
-                .putBoolean(PREF_SELF_SIGNED, cbSelfSigned.isChecked())
+                .remove(PREF_LEGACY_SELF_SIGNED)
                 .putBoolean(PREF_AUTO_REFRESH, cbAuto.isChecked())
                 .putInt(PREF_INTERVAL_SEC, readInterval())
                 .apply();
@@ -129,6 +137,16 @@ public class WmdPlotterDropDownReceiver extends DropDownReceiver
         btnTest.setOnClickListener(v -> testConnection());
         btnFetch.setOnClickListener(v -> fetchAndPlot(false));
         btnDownload.setOnClickListener(v -> downloadDataPackage());
+
+        cbPinCert.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (syncingPinBox) return;
+            if (isChecked) beginPinning(); else removePin();
+        });
+        etServer.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(Editable e) { syncPinBox(); }
+        });
 
         cbAuto.setOnCheckedChangeListener((buttonView, isChecked) -> {
             savePrefs();
@@ -146,9 +164,9 @@ public class WmdPlotterDropDownReceiver extends DropDownReceiver
             return;
         }
         setStatus("Testing " + base + " …");
-        final boolean selfSigned = cbSelfSigned.isChecked();
+        final String pin = pinFor(base);
         executor.execute(() -> {
-            WmdPlotterClient client = new WmdPlotterClient(selfSigned);
+            WmdPlotterClient client = new WmdPlotterClient(pin);
             WmdPlotterClient.Health h = client.health(base);
             postStatus(h.reachable
                     ? "Connected — " + h.message
@@ -160,14 +178,14 @@ public class WmdPlotterDropDownReceiver extends DropDownReceiver
         if (!silent) savePrefs();
         final String base = currentBase();
         final String token = etToken.getText().toString().trim();
-        final boolean selfSigned = cbSelfSigned.isChecked();
+        final String pin = pinFor(base);
 
         if (base.isEmpty()) { setStatus("Enter a server URL first."); return; }
         if (token.isEmpty()) { setStatus("Enter a feed token (Export → Google Earth in WMD Plotter)."); return; }
 
         if (!silent) setStatus("Fetching overlays …");
         executor.execute(() -> {
-            WmdPlotterClient client = new WmdPlotterClient(selfSigned);
+            WmdPlotterClient client = new WmdPlotterClient(pin);
             try {
                 String kml = client.fetchLiveKml(base, token);
                 File out = writeKml(kml);
@@ -188,12 +206,12 @@ public class WmdPlotterDropDownReceiver extends DropDownReceiver
     private void downloadDataPackage() {
         savePrefs();
         final String base = currentBase();
-        final boolean selfSigned = cbSelfSigned.isChecked();
+        final String pin = pinFor(base);
         if (base.isEmpty()) { setStatus("Enter a server URL first."); return; }
 
         setStatus("Requesting TAK Data Package …");
         executor.execute(() -> {
-            WmdPlotterClient client = new WmdPlotterClient(selfSigned);
+            WmdPlotterClient client = new WmdPlotterClient(pin);
             try {
                 File dir = importDir();
                 File zip = new File(dir, "wmd_plotter_datapackage.zip");
@@ -205,6 +223,80 @@ public class WmdPlotterDropDownReceiver extends DropDownReceiver
                 postStatus("Data package failed — " + safeMsg(e));
             }
         });
+    }
+
+    // ── Per-server certificate pinning ────────────────────────────────────────
+
+    private String pinFor(String base) {
+        String host = CertPinning.hostOf(base);
+        return host.isEmpty() ? null : prefs.getString(PREF_CERT_PIN_PREFIX + host, null);
+    }
+
+    /** Reflect whether the server currently entered has a pinned certificate. */
+    private void syncPinBox() {
+        syncingPinBox = true;
+        cbPinCert.setChecked(pinFor(currentBase()) != null);
+        syncingPinBox = false;
+    }
+
+    private void removePin() {
+        String host = CertPinning.hostOf(currentBase());
+        if (!host.isEmpty()) prefs.edit().remove(PREF_CERT_PIN_PREFIX + host).apply();
+        setStatus("Certificate pin removed — normal certificate validation only.");
+    }
+
+    /**
+     * Read the certificate the server presents and ask the operator to confirm its fingerprint
+     * before pinning it for this server only. Nothing is trusted until they confirm.
+     */
+    private void beginPinning() {
+        final String base = currentBase();
+        final String host = CertPinning.hostOf(base);
+        if (host.isEmpty()) {
+            syncPinBox();
+            setStatus("Enter a server URL first.");
+            return;
+        }
+        setStatus("Reading certificate from " + host + " …");
+        executor.execute(() -> {
+            WmdPlotterClient.CertProbe probe = WmdPlotterClient.probeCertificate(base);
+            mainHandler.post(() -> {
+                if (probe.error != null) {
+                    syncPinBox();
+                    setStatus("Could not read certificate — " + probe.error);
+                } else if (probe.trustedBySystem) {
+                    syncPinBox();
+                    setStatus("Certificate for " + host + " is already trusted; no pin needed.");
+                } else {
+                    confirmPin(host, probe);
+                }
+            });
+        });
+    }
+
+    private void confirmPin(String host, WmdPlotterClient.CertProbe probe) {
+        String msg = "WARNING: " + host + " presented a certificate that this device does not "
+                + "trust.\n\nOnly continue if this is your own WMD Plotter server and the "
+                + "fingerprint below matches the one from your server administrator. Trusting "
+                + "the wrong certificate lets someone intercept your feed token and alter the "
+                + "hazard overlays.\n\nSubject: " + probe.subject
+                + "\n\nSHA-256:\n" + probe.fingerprint
+                + "\n\nThe pin applies to " + host + " only. If the server's certificate "
+                + "changes, connections fail until you pin again.";
+        new AlertDialog.Builder(getMapView().getContext())
+                .setTitle("Trust this server's certificate?")
+                .setMessage(msg)
+                .setPositiveButton("Trust for " + host, (d, w) -> {
+                    prefs.edit().putString(PREF_CERT_PIN_PREFIX + host, probe.fingerprint).apply();
+                    syncPinBox();
+                    setStatus("Pinned certificate for " + host + ".");
+                })
+                .setNegativeButton("Cancel", (d, w) -> {
+                    syncPinBox();
+                    setStatus("Not pinned — normal certificate validation only.");
+                })
+                .setOnCancelListener(d -> syncPinBox())
+                .show();
     }
 
     // ── Auto refresh ───────────────────────────────────────────────────────

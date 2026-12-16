@@ -2,7 +2,7 @@
 <wintakPluginPackage>
   <metadata>
     <id>WMDPlotter</id>
-    <version>1.0.0</version>
+    <version>1.0.1</version>
     <sdkVersion>5.7.0.144</sdkVersion>
     <takVariants>
     </takVariants>

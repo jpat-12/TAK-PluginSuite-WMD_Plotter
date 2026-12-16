@@ -24,8 +24,11 @@ overlay — kept current on an optional refresh interval.
   zones don't stack.
 - **TAK Data Package import** — One-shot import of the server's `GET /export/tak-dp` package
   for deployments that expose it.
-- **Self-signed TLS toggle** — Opt-in trust for self-signed certificates, common on field
-  VPS / TAK-server deployments.
+- **Per-server certificate pinning** — Normal certificate validation is always on. For your
+  own server with a self-signed certificate (common on field VPS / TAK-server deployments),
+  tick **Trust this server's certificate**: the plugin shows the SHA-256 fingerprint the server
+  presents and pins it for that host only after you confirm it. Off by default; untick to remove
+  the pin. Check the fingerprint with your server admin before trusting it.
 - **Connection test** — Probes `GET /api/health` and reports reachability and active-overlay
   count.
 
@@ -62,6 +65,9 @@ The build mirrors the TAK plugin-suite convention (`atak-gradle-takdev`):
 
 # signed civ release APK
 ./gradlew assembleCivRelease
+
+# unit tests (certificate pinning; plain JVM, no device needed)
+./gradlew testCivDebugUnitTest
 ```
 
 Output APKs are named `ATAK-Plugin-WMDPlotter-<version>-ATAK-5.6-<buildType>.apk` under
