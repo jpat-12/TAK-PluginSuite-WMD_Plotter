@@ -87,8 +87,10 @@
                     <TextBlock Text="Feed token (WMD Plotter → Export → Google Earth link)" Style="{StaticResource Hint}" />
                     <TextBox Text="{Binding FeedToken, UpdateSourceTrigger=LostFocus}" />
 
-                    <CheckBox Content="Allow self-signed TLS certificate"
-                              IsChecked="{Binding AllowSelfSigned}" />
+                    <CheckBox Content="Trust this server's certificate (self-signed servers only)"
+                              IsChecked="{Binding TrustPinnedCertificate}" />
+                    <TextBlock Style="{StaticResource Hint}" Foreground="#FF5722" TextWrapping="Wrap"
+                               Text="Off by default. Pins the certificate this server presents now, for this server only. Confirm the SHA-256 fingerprint with your server admin first: trusting the wrong certificate exposes your feed token." />
 
                     <Button Content="Test connection" Style="{StaticResource SecondaryButton}"
                             Command="{Binding TestConnectionCommand}" />

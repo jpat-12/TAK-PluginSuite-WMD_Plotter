@@ -81,7 +81,7 @@ msbuild WMDPlotter.sln /p:Configuration=Release /p:Platform=x64   # produces the
 
 - **Debug** copies the DLL into `D:\Apps\Plugins\` (edit `PluginDir` in the `.csproj` to match
   your install) for live testing.
-- **Release** runs `build-wpk.py` to emit `bin\Release\WMDPlotter-1.0.0-5.6.0.151.wpk`, which
+- **Release** runs `build-wpk.py` to emit `bin\Release\WMDPlotter-1.0.1-5.6.0.151.wpk`, which
   installs on any WinTAK 5.6 system via **Plugins → Plugin Manager → Import**.
 
 `TakSdkVersion` in `Properties/AssemblyInfo.cs` and `sdkVersion` in `MANIFEST.xml` must match
@@ -96,6 +96,13 @@ the installed WinTAK build (5.6.0.151) or WinTAK rejects the plugin as "Not a va
    token is the `…/kml/live/<token>.kml` segment).
 3. **Test connection**, then **Fetch & plot overlays**. Toggle **Auto-refresh** to keep them
    current.
+4. Certificate validation is always on. Only if this is your own server with a self-signed
+   certificate, tick **Trust this server's certificate**: WinTAK shows the SHA-256 fingerprint
+   the server presents and pins it for that host only after you confirm it. Check the
+   fingerprint with your server admin first. Untick to remove the pin.
+
+Tests for the pure-logic services (KML parsing against a synthetic live-feed fixture,
+certificate pinning) run on plain .NET without WinTAK: `dotnet test WMDPlotter.Tests`.
 
 The `Assets/Large.png` / `Small.png` button icons are carried over from the plugin-suite
 template — swap them for WMD Plotter branding before any real distribution.

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json;
 
@@ -13,7 +14,12 @@ namespace WMDPlotter.Services
     {
         public string ServerUrl { get; set; } = "";
         public string FeedToken { get; set; } = "";
-        public bool AllowSelfSigned { get; set; } = true;
+        /// <summary>
+        /// Per-server pinned certificates: lower-case host → SHA-256 fingerprint the operator
+        /// confirmed. Empty by default. (The old global "AllowSelfSigned" key is ignored.)
+        /// </summary>
+        public Dictionary<string, string> PinnedCertificates { get; set; } =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public bool AutoRefresh { get; set; } = false;
         public int IntervalSeconds { get; set; } = 60;
     }

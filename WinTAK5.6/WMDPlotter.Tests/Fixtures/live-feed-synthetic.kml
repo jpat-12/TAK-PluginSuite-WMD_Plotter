@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SYNTHETIC test fixture: shaped like WMD Plotter's /kml/live/{token}.kml output
+     (Document -> Styles + Folders of Placemarks). Names, coordinates and scenario are
+     fabricated; this is not real mission or incident data. -->
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>WMD Plotter (synthetic)</name>
+    <Style id="plume_red">
+      <LineStyle><color>ff0000ff</color><width>2</width></LineStyle>
+      <PolyStyle><color>400000ff</color></PolyStyle>
+    </Style>
+    <Style id="blast_yellow">
+      <LineStyle><color>ff00ffff</color></LineStyle>
+      <PolyStyle><color>5000ffff</color></PolyStyle>
+    </Style>
+    <Folder>
+      <name>Chemical plume</name>
+      <Placemark>
+        <name>Plume AEGL-3</name>
+        <styleUrl>#plume_red</styleUrl>
+        <Polygon><outerBoundaryIs><LinearRing><coordinates>
+          -100.000000,40.000000,0 -99.990000,40.000000,0 -99.990000,40.010000,0 -100.000000,40.000000,0
+        </coordinates></LinearRing></outerBoundaryIs></Polygon>
+      </Placemark>
+    </Folder>
+    <Folder>
+      <name>Blast</name>
+      <Placemark>
+        <name>Blast 5 psi</name>
+        <styleUrl>#blast_yellow</styleUrl>
+        <Polygon><outerBoundaryIs><LinearRing><coordinates>-100.1,40.1 -100.0,40.1 -100.0,40.2 -100.1,40.1</coordinates></LinearRing></outerBoundaryIs></Polygon>
+      </Placemark>
+      <Placemark>
+        <name>Wind direction</name>
+        <LineString><coordinates>-100.0,40.0,0 -99.95,40.05,0</coordinates></LineString>
+      </Placemark>
+    </Folder>
+    <Placemark>
+      <name>Release point</name>
+      <Style><IconStyle><color>ff00ff00</color></IconStyle></Style>
+      <Point><coordinates>-100.000000,40.000000,0</coordinates></Point>
+    </Placemark>
+    <Placemark>
+      <name>Degenerate polygon (skipped)</name>
+      <Polygon><outerBoundaryIs><LinearRing><coordinates>-100.0,40.0 bad,data</coordinates></LinearRing></outerBoundaryIs></Polygon>
+    </Placemark>
+  </Document>
+</kml>

@@ -1,6 +1,7 @@
 using System;
 using System.Net;
 using System.Net.Http;
+using System.Net.Security;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
@@ -18,6 +19,15 @@ namespace WMDPlotter.Services
         public string Message { get; set; }
     }
 
+    /// <summary>The certificate a server presented, read without trusting it.</summary>
+    public sealed class CertProbeResult
+    {
+        public bool TrustedBySystem { get; set; }
+        public string Fingerprint { get; set; }
+        public string Subject { get; set; }
+        public string Error { get; set; }
+    }
+
     /// <summary>
     /// Minimal HTTP client for a WMD Plotter server
     /// (https://github.com/dwhit6605-bit/WMD-PLOTTER). C# port of the ATAK plugin's
@@ -26,16 +36,18 @@ namespace WMDPlotter.Services
     ///   GET /kml/live/{token}.kml  the caller's live overlay KML, addressed by feed token
     ///                              (the token is the credential, same as Google Earth uses)
     ///
-    /// Self-signed TLS (common on field VPS / TAK-server deployments) can be allowed per the
-    /// <c>allowSelfSigned</c> flag; when off, standard certificate validation applies.
+    /// Standard certificate validation always applies. For a server with a self-signed
+    /// certificate the operator can pin that server's certificate fingerprint (see
+    /// <see cref="CertPinning"/>); the pin is accepted only for that server, on an exact match.
     /// </summary>
     public sealed class WmdPlotterClient
     {
-        private readonly bool _allowSelfSigned;
+        /// <summary>SHA-256 fingerprint the operator pinned for this server, or null.</summary>
+        private readonly string _pinnedSha256;
 
-        public WmdPlotterClient(bool allowSelfSigned)
+        public WmdPlotterClient(string pinnedSha256)
         {
-            _allowSelfSigned = allowSelfSigned;
+            _pinnedSha256 = CertPinning.NormalizeFingerprint(pinnedSha256).Length == 0 ? null : pinnedSha256;
         }
 
         /// <summary>Trim, add https:// if no scheme, strip trailing slash.</summary>
@@ -53,11 +65,55 @@ namespace WMDPlotter.Services
             // TLS 1.2 — WMD Plotter deployments front FastAPI with nginx/Let's Encrypt.
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             var handler = new HttpClientHandler();
-            if (_allowSelfSigned)
+            if (_pinnedSha256 != null)
             {
-                handler.ServerCertificateCustomValidationCallback = (m, cert, chain, errors) => true;
+                var pin = _pinnedSha256;
+                handler.ServerCertificateCustomValidationCallback =
+                    (m, cert, chain, errors) => CertPinning.Accept(cert, errors, pin);
             }
             return new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(20) };
+        }
+
+        /// <summary>
+        /// Connect to an https server and report the leaf certificate it presents without trusting
+        /// it: the request still applies normal validation. Used to show the operator a
+        /// fingerprint to confirm before pinning it.
+        /// </summary>
+        public static async Task<CertProbeResult> ProbeCertificateAsync(string baseUrl)
+        {
+            if (!CertPinning.IsHttps(baseUrl))
+                return new CertProbeResult { Error = "Certificate pinning applies to https:// servers only." };
+
+            string fingerprint = null, subject = null;
+            bool trusted = false;
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+            var handler = new HttpClientHandler
+            {
+                AllowAutoRedirect = false,
+                ServerCertificateCustomValidationCallback = (m, cert, chain, errors) =>
+                {
+                    if (cert != null)
+                    {
+                        fingerprint = CertPinning.Sha256Fingerprint(cert);
+                        subject = cert.Subject;
+                    }
+                    trusted = errors == SslPolicyErrors.None;
+                    return trusted;
+                }
+            };
+            try
+            {
+                using (var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(20) })
+                    await client.GetAsync(baseUrl + "/api/health").ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                if (fingerprint == null) return new CertProbeResult { Error = Describe(e) };
+                // Otherwise normal validation rejected the certificate, as expected for self-signed.
+            }
+            if (fingerprint == null)
+                return new CertProbeResult { Error = "The server did not present a certificate." };
+            return new CertProbeResult { TrustedBySystem = trusted, Fingerprint = fingerprint, Subject = subject };
         }
 
         public async Task<HealthResult> HealthAsync(string baseUrl)
@@ -128,7 +184,11 @@ namespace WMDPlotter.Services
         {
             // HttpRequestException wraps the useful detail one level down.
             var m = e.InnerException?.Message ?? e.Message;
-            return string.IsNullOrEmpty(m) ? e.GetType().Name : m;
+            if (string.IsNullOrEmpty(m)) m = e.GetType().Name;
+            if (e.InnerException is WebException we && we.Status == WebExceptionStatus.TrustFailure)
+                m = "TLS certificate not trusted (" + m + "). If this is your own server with a "
+                    + "self-signed certificate, use \"Trust this server's certificate\".";
+            return m;
         }
     }
 }

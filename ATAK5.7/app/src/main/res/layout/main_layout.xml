@@ -72,13 +72,21 @@
                 android:hint="feed token from /kml/live/&lt;token&gt;.kml" />
 
             <CheckBox
-                android:id="@+id/cb_self_signed"
+                android:id="@+id/cb_pin_cert"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/fl_space_sm"
                 android:textColor="@color/fl_text_secondary"
                 android:textSize="@dimen/fl_text_body"
-                android:text="Allow self-signed TLS certificate" />
+                android:text="Trust this server's certificate (self-signed servers only)" />
+
+            <TextView
+                style="@style/FL.Text.Hint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/fl_space_xs"
+                android:textColor="@color/fl_error"
+                android:text="Off by default. Pins the certificate this server presents now, for this server only. Confirm the SHA-256 fingerprint with your server admin first: trusting the wrong certificate exposes your feed token." />
 
             <Button
                 android:id="@+id/btn_test"
