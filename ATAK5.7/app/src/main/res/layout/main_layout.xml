@@ -119,6 +119,22 @@
                 android:layout_marginTop="@dimen/fl_space_sm"
                 android:text="Fetch &amp; plot overlays" />
 
+            <TextView
+                style="@style/FL.Text.Hint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/fl_space_sm"
+                android:text="Data package link (optional; WMD Plotter shows it after Push to TAK)" />
+
+            <EditText
+                android:id="@+id/et_package_link"
+                style="@style/FL.Input"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/fl_space_xs"
+                android:inputType="textUri"
+                android:hint="https://your.wmd.server/kml/pkg/….kmz" />
+
             <Button
                 android:id="@+id/btn_download"
                 style="@style/FL.Button.Secondary"
