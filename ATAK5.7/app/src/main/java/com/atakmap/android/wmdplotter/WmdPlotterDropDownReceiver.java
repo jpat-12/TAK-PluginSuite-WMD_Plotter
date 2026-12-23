@@ -91,7 +91,10 @@ public class WmdPlotterDropDownReceiver extends DropDownReceiver
     public WmdPlotterDropDownReceiver(MapView mapView, Context context) {
         super(mapView);
         this.pluginContext = context;
-        this.prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        // ATAK's own context: this code runs in ATAK's process, which can't write to the
+        // plugin package's data folder, so settings saved there are lost on restart.
+        this.prefs = mapView.getContext()
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
 
         mainView = LayoutInflater.from(context).inflate(R.layout.main_layout, null);
         bindViews();
