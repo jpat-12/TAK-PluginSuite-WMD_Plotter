@@ -22,8 +22,11 @@ overlay — kept current on an optional refresh interval.
 - **Auto-refresh** — Optional background refresh on a configurable interval (≥ 15 s) to keep
   a running scenario current on the map. Each refresh replaces the previous WMD overlay so
   zones don't stack.
-- **TAK Data Package import** — One-shot import of the server's `GET /export/tak-dp` package
-  for deployments that expose it.
+- **TAK Data Package import** — Imports a package from the link WMD Plotter shows after **Push to
+  TAK** (`/kml/pkg/{token}.kmz`, good for about an hour, no login). With no link, it asks the server
+  for `GET /export/tak-dp`, which only works where the administrator allows it without a login. The
+  package is checked first: only overlay files (KML, KMZ, CoT, images, text) are accepted, so a
+  package can't bring in connection settings, certificates or plugins.
 - **Per-server certificate pinning** — Normal certificate validation is always on. For your
   own server with a self-signed certificate (common on field VPS / TAK-server deployments),
   tick **Trust this server's certificate**: the plugin shows the SHA-256 fingerprint the server
@@ -66,7 +69,7 @@ The build mirrors the TAK plugin-suite convention (`atak-gradle-takdev`):
 # signed civ release APK
 ./gradlew assembleCivRelease
 
-# unit tests (certificate pinning; plain JVM, no device needed)
+# unit tests (certificate pinning, data packages; plain JVM, no device needed)
 ./gradlew testCivDebugUnitTest
 ```
 
@@ -82,11 +85,16 @@ A GitHub Actions workflow that builds the CIV debug APK is provided in
 ## Usage
 
 1. Open ATAK → toolbar → **WMD Plotter**.
-2. Enter your WMD Plotter **server URL** and **feed token** (in the web app: Export → Google
-   Earth → copy the link; the token is the `…/kml/live/<token>.kml` segment).
+2. Enter your WMD Plotter **server URL** and **feed token**. The web app doesn't show the token: sign
+   in, open `https://<your server>/kml/network.kml` in the same browser, and open the downloaded
+   file in a text editor. The token is the `<token>` part of `…/kml/live/<token>.kml`.
 3. **Test connection** to confirm reachability.
 4. **Fetch & plot overlays** to import the current hazard zones. Toggle **Auto-refresh** to
    keep them updating.
+5. For a data package, paste the download link WMD Plotter shows after **Push to TAK** and tap
+   **Import TAK data package**.
+
+By-hand release checks: [`docs/VERIFY.md`](../docs/VERIFY.md).
 
 The signing keystore committed here (`app/wmdplotter.keystore`) is a throwaway debug key,
 matching the plugin-suite convention — replace it for any real distribution.

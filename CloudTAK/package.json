@@ -1,0 +1,29 @@
+{
+    "name": "cloudtak-plugin-wmd-plotter",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "description": "Live CBRN hazard overlays from a WMD Plotter server on the CloudTAK map",
+    "homepage": "https://github.com/jpat-12/TAK-PluginSuite-WMD_Plotter",
+    "main": "index.ts",
+    "scripts": {
+        "check": "vue-tsc --noEmit",
+        "test": "vitest run",
+        "build": "cloudtak-plugin build",
+        "upload": "cloudtak-plugin upload"
+    },
+    "devDependencies": {
+        "@tak-ps/cloudtak": "^14.19.2",
+        "@tak-ps/plugin": "^0.1.0",
+        "@tak-ps/vue-tabler": "^6.2.1",
+        "@tabler/icons-vue": "^3.53.0",
+        "@vue/test-utils": "^2.4.6",
+        "jsdom": "^27.0.0",
+        "maplibre-gl": "^6.20.0",
+        "typescript": "^6.0.2",
+        "vitest": "^5.1.2",
+        "vue": "^3.5.26",
+        "vue-router": "^5.5.1",
+        "vue-tsc": "^3.2.2"
+    }
+}

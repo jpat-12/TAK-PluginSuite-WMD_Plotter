@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SYNTHETIC test fixture. Same layout as WMD Plotter's /kml/live/{token}.kml output
+     (backend/kml_gen.py). Every name, number and coordinate is made up. -->
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:atom="http://www.w3.org/2005/Atom">
+<Document id="wmd-plotter-root">
+  <name>WHITWERX WMD Display - Plume + Blast</name>
+  <Style id="plume_low"><LineStyle><color>ff00ffff</color><width>2</width></LineStyle><PolyStyle><color>5900ffff</color><fill>1</fill></PolyStyle></Style>
+  <Style id="plume_high"><LineStyle><color>ff0000ff</color><width>2</width></LineStyle><PolyStyle><color>8c0000ff</color><fill>1</fill></PolyStyle></Style>
+  <Style id="blast_severe"><LineStyle><color>ff0088ff</color><width>2</width></LineStyle></Style>
+  <Folder>
+    <name>Chemical Plume — Testium</name>
+    <Placemark>
+      <name>[CHEM] INCIDENT: Testium</name>
+      <description><![CDATA[<b>Chemical:</b> Testium<br/><b>Wind:</b> 10.0 mph from 270°<br/><img src=x onerror="globalThis.pwned=true"><script>globalThis.pwned=true</script>]]></description>
+      <Style><IconStyle><color>ff0000ff</color><scale>1.2</scale></IconStyle></Style>
+      <Point><coordinates>-100.000000,40.000000,0</coordinates></Point>
+    </Placemark>
+    <Placemark>
+      <name>Low zone</name>
+      <description><![CDATA[<b>Low zone</b><br/>Threshold: 1 ppm]]></description>
+      <styleUrl>#plume_low</styleUrl>
+      <Polygon><outerBoundaryIs><LinearRing><coordinates>-100.000000,40.000000,0 -99.900000,40.020000,0 -99.900000,39.980000,0</coordinates></LinearRing></outerBoundaryIs></Polygon>
+    </Placemark>
+    <Placemark>
+      <name>High zone</name>
+      <styleUrl>#plume_high</styleUrl>
+      <Polygon>
+        <outerBoundaryIs><LinearRing><coordinates>-100.0,40.0,0 -99.95,40.01,0 -99.95,39.99,0 -100.0,40.0,0</coordinates></LinearRing></outerBoundaryIs>
+        <innerBoundaryIs><LinearRing><coordinates>-99.97,40.0,0 -99.96,40.001,0 -99.96,39.999,0 -99.97,40.0,0</coordinates></LinearRing></innerBoundaryIs>
+      </Polygon>
+    </Placemark>
+  </Folder>
+  <Folder>
+    <name>Blast Zones — Test charge</name>
+    <Placemark>
+      <name>Severe</name>
+      <styleUrl>#blast_severe</styleUrl>
+      <Polygon><outerBoundaryIs><LinearRing><coordinates>-100.1,40.1 -100.0,40.1 -100.0,40.2 -100.1,40.1</coordinates></LinearRing></outerBoundaryIs></Polygon>
+    </Placemark>
+    <Placemark>
+      <name>Road</name>
+      <LineString><coordinates>-100.0,40.0,0 -99.95,40.05,0</coordinates></LineString>
+    </Placemark>
+    <Placemark>
+      <name>Broken (skipped)</name>
+      <Polygon><outerBoundaryIs><LinearRing><coordinates>-100.0,40.0 bad,data 999,999</coordinates></LinearRing></outerBoundaryIs></Polygon>
+    </Placemark>
+  </Folder>
+</Document>
+</kml>
