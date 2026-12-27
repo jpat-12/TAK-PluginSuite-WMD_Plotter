@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
+using System.ComponentModel.Composition;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -380,5 +382,8 @@ namespace WMDPlotter.ViewModels
         {
             StopAutoRefresh();
         }
+
+        private void RaisePropertyChanged(string propertyName) =>
+            OnPropertyChanged(new PropertyChangedEventArgs(propertyName));
     }
 }
