@@ -18,8 +18,8 @@ Run the template's secret-scan preflight and stage files by name before every co
 
 ## Build environment
 - ATAK: `local.properties` (gitignored) sets `atak.sdk.path` (folder holding the SDK's
-  `main.jar`) or the `takrepo.*` Maven settings; `takdev.plugin` defaults to
-  `buildtools/atak-gradle-takdev.jar`.
+  `main.jar` and `atak-gradle-takdev.jar`) or the `takrepo.*` Maven settings. The SDK's files are
+  never committed; set `takdev.plugin` if the jar is somewhere else.
   `cd ATAK5.x && ./gradlew assembleCivDebug testCivDebugUnitTest`
 - WinTAK: put WinTAK SDK DLLs in `libs\` (gitignored), then
   `msbuild WMDPlotter.sln /p:Configuration=Release /p:Platform=x64` (emits the `.wpk`).

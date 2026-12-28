@@ -30,39 +30,32 @@ jobs:
             "platforms;android-36" \
             "build-tools;34.0.0" 2>/dev/null | tail -1
 
-      # ── 4. TAK build plugin ────────────────────────────────────────────────
-      - name: Verify TAK dev plugin present
-        run: |
-          if [ ! -f buildtools/atak-gradle-takdev.jar ]; then
-            echo "ERROR: buildtools/atak-gradle-takdev.jar is missing."
-            exit 1
-          fi
-          echo "atak-gradle-takdev.jar found ($(wc -c < buildtools/atak-gradle-takdev.jar) bytes)"
-
-      # ── 5. Download main.jar from the sdk-artifacts release ────────────────
-      # Upload main.jar once from your local SDK:
-      #   gh release create sdk-artifacts --title "ATAK SDK artifacts" --notes "" \
-      #     "C:\...\ATAK-CIV-5.7.0.7-SDK\main.jar"
-      # The workflow downloads it from that release every build.
-      - name: Download ATAK main.jar
+      # ── 4. ATAK SDK files ──────────────────────────────────────────────────
+      # Get main.jar and atak-gradle-takdev.jar from your own ATAK SDK. Keep them in a private
+      # repository of yours, in a release named sdk-artifacts:
+      #   gh release create sdk-artifacts --repo <you>/<private repo> --title "ATAK SDK files" --notes "" \
+      #     "C:\...\ATAK-CIV-5.7.0.7-SDK\main.jar" "C:\...\ATAK-CIV-5.7.0.7-SDK\atak-gradle-takdev.jar"
+      # Then set the variable ATAK_SDK_REPO to that repository, and the secret ATAK_SDK_TOKEN to a
+      # token that can read it.
+      - name: Download the ATAK SDK files
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.ATAK_SDK_TOKEN }}
         run: |
           SDK_DIR="$GITHUB_WORKSPACE/sdk-artifacts"
           mkdir -p "$SDK_DIR"
           gh release download sdk-artifacts \
             --pattern "main.jar" \
+            --pattern "atak-gradle-takdev.jar" \
             --dir "$SDK_DIR" \
-            --repo "${{ github.repository }}"
+            --repo "${{ vars.ATAK_SDK_REPO }}"
           echo "ATAK_SDK_DIR=$SDK_DIR" >> $GITHUB_ENV
-          echo "main.jar downloaded ($(wc -c < "$SDK_DIR/main.jar") bytes)"
 
       # ── 6. local.properties ────────────────────────────────────────────────
       - name: Write local.properties
         run: |
           cat > local.properties << EOF
           sdk.dir=$ANDROID_HOME
-          takdev.plugin=$GITHUB_WORKSPACE/buildtools/atak-gradle-takdev.jar
+          atak.sdk.path=$ATAK_SDK_DIR
           sdk.path=$ATAK_SDK_DIR
           EOF
 

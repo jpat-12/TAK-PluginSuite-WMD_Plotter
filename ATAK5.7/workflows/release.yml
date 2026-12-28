@@ -36,25 +36,18 @@ jobs:
             "platforms;android-36" \
             "build-tools;34.0.0" 2>/dev/null | tail -1
 
-      # ── 4. TAK build plugin ────────────────────────────────────────────────
-      - name: Verify TAK dev plugin present
-        run: |
-          if [ ! -f buildtools/atak-gradle-takdev.jar ]; then
-            echo "ERROR: buildtools/atak-gradle-takdev.jar is missing."
-            exit 1
-          fi
-
-      # ── 5. Download main.jar ───────────────────────────────────────────────
-      - name: Download ATAK main.jar
+      # ── 4. ATAK SDK files (set up as described in build.yml) ───────────────
+      - name: Download the ATAK SDK files
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.ATAK_SDK_TOKEN }}
         run: |
           SDK_DIR="$GITHUB_WORKSPACE/sdk-artifacts"
           mkdir -p "$SDK_DIR"
           gh release download sdk-artifacts \
             --pattern "main.jar" \
+            --pattern "atak-gradle-takdev.jar" \
             --dir "$SDK_DIR" \
-            --repo "${{ github.repository }}"
+            --repo "${{ vars.ATAK_SDK_REPO }}"
           echo "ATAK_SDK_DIR=$SDK_DIR" >> $GITHUB_ENV
 
       # ── 6. local.properties ────────────────────────────────────────────────
@@ -62,7 +55,7 @@ jobs:
         run: |
           cat > local.properties << EOF
           sdk.dir=$ANDROID_HOME
-          takdev.plugin=$GITHUB_WORKSPACE/buildtools/atak-gradle-takdev.jar
+          atak.sdk.path=$ATAK_SDK_DIR
           sdk.path=$ATAK_SDK_DIR
           EOF
 

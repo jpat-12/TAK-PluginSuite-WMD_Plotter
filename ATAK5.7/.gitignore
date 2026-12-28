@@ -37,12 +37,12 @@ proguard/
 Thumbs.db
 desktop.ini
 
-# ── Keep these SDK support files — required by the build ─────────────────────
-!.takdev/
-!.takdev/aars/
-!.takdev/aars/*.aar
-!buildtools/
-!buildtools/atak-gradle-takdev.jar
+# ── ATAK SDK files: each developer gets them from their own SDK ──────────────
+.takdev/aars/
+atak-gradle-takdev.jar
+main.jar
+
+# ── Keep: throwaway debug key ────────────────────────────────────────────────
 !app/wmdplotter.keystore
 
 # gradle.properties is ignored above (may carry machine-specific paths/secrets elsewhere),
