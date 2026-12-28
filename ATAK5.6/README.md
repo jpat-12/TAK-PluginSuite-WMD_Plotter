@@ -22,6 +22,10 @@ overlay — kept current on an optional refresh interval.
 - **Auto-refresh** — Optional background refresh on a configurable interval (≥ 15 s) to keep
   a running scenario current on the map. Each refresh replaces the previous WMD overlay so
   zones don't stack.
+- **Old zones look old** — When WMD Plotter has no zones any more, or can't be reached for two
+  refreshes (at least 90 s), the zones turn gray and their names start with "OLD, last update …".
+  They stay on the map, because the server can't tell a cleared scenario from its own restart.
+  **Remove zones** takes them off.
 - **TAK Data Package import** — Imports a package from the link WMD Plotter shows after **Push to
   TAK** (`/kml/pkg/{token}.kmz`, good for about an hour, no login). With no link, it asks the server
   for `GET /export/tak-dp`, which only works where the administrator allows it without a login. The

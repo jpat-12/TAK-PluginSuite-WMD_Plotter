@@ -8,6 +8,12 @@ using Newtonsoft.Json.Linq;
 
 namespace WMDPlotter.Services
 {
+    /// <summary>The feed is valid but holds no zones now.</summary>
+    public sealed class NoZonesException : Exception
+    {
+        public NoZonesException(string message) : base(message) { }
+    }
+
     /// <summary>
     /// Result of a health probe against a WMD Plotter server.
     /// </summary>
@@ -165,8 +171,15 @@ namespace WMDPlotter.Services
                 var url = baseUrl + "/kml/live/" + Uri.EscapeDataString(token) + ".kml";
                 var resp = await client.GetAsync(url).ConfigureAwait(false);
                 if (resp.StatusCode == HttpStatusCode.NotFound)
-                    throw new Exception("No overlays yet, or the feed token is invalid. "
-                        + "Run a model in WMD Plotter and copy a fresh feed link.");
+                {
+                    // Same status for both; only the text tells an empty feed from a bad token.
+                    var body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    if (body.IndexOf("no overlays", StringComparison.OrdinalIgnoreCase) >= 0)
+                        throw new NoZonesException("WMD Plotter has no zones for this feed now: "
+                            + "the scenario was cleared, or the server restarted.");
+                    throw new Exception("WMD Plotter does not recognise this feed token. "
+                        + "Copy a fresh feed link from it.");
+                }
                 if ((int)resp.StatusCode == 410)
                     throw new Exception("This feed link was retired by the server. "
                         + "Get a new one from Export → Google Earth.");

@@ -168,7 +168,7 @@
     Bump WpkVersion below when releasing a new version.
   -->
   <PropertyGroup>
-    <WpkVersion>1.0.2</WpkVersion>
+    <WpkVersion>1.0.3</WpkVersion>
     <WpkName>WMDPlotter-$(WpkVersion)-5.6.0.151</WpkName>
     <WpkOut>$(OutputPath)$(WpkName).wpk</WpkOut>
   </PropertyGroup>

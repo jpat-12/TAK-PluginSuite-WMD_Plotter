@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Linq;
 using WMDPlotter.Services;
@@ -70,6 +71,31 @@ namespace WMDPlotter.Tests
         public void BadInputYieldsNoShapes(string kml)
         {
             Assert.Empty(KmlParser.Parse(kml));
+        }
+
+        [Fact]
+        public void OldShapesAreGrayAndSaySo()
+        {
+            var shape = new HazardShape { Name = "High zone", Kind = HazardShapeKind.Polygon,
+                StrokeArgb = unchecked((int)0xFFFF0000), FillArgb = unchecked((int)0x8CFF0000) };
+            shape.Points.Add(new[] { 40.0, -100.0 });
+            var old = shape.AsOld(new DateTime(2026, 1, 2, 15, 2, 0));
+            Assert.Equal("OLD, last update 2 Jan 15:02: High zone", old.Name);
+            Assert.Equal(unchecked((int)0xFFB0B0B0), old.StrokeArgb);
+            Assert.Equal(unchecked((int)0x8CB0B0B0), old.FillArgb);
+            Assert.Equal(shape.Points, old.Points);
+            Assert.Equal(HazardShapeKind.Polygon, old.Kind);
+        }
+
+        [Theory]
+        [InlineData(15, 90, false)]
+        [InlineData(15, 91, true)]
+        [InlineData(600, 1200, false)]
+        [InlineData(600, 1201, true)]
+        public void OneMissedRefreshIsNotOld(int interval, int age, bool old)
+        {
+            var updated = new DateTime(2026, 1, 2, 15, 2, 0);
+            Assert.Equal(old, HazardShape.IsOutOfDate(updated, updated.AddSeconds(age), interval));
         }
 
         [Theory]
