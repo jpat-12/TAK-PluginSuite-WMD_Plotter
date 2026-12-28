@@ -40,8 +40,9 @@ buildscript {
     ext.takrepoUrl = getProperty(urlKey, 'https://localhost/')
     ext.takrepoUser = getProperty('takrepo.user', 'invalid')
     ext.takrepoPassword = getProperty('takrepo.password', 'invalid')
-    ext.takdevPlugin = getProperty('takdev.plugin', "${rootDir}/buildtools/atak-gradle-takdev.jar")
     ext.atakSdkPath  = getProperty('atak.sdk.path', null)
+    // The TAK build tools come from your own ATAK SDK, next to its main.jar.
+    ext.takdevPlugin = getProperty('takdev.plugin', "${atakSdkPath ?: rootDir}/atak-gradle-takdev.jar")
 
     repositories {
         google()

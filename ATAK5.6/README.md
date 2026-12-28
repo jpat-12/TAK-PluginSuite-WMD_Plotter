@@ -61,10 +61,10 @@ The build mirrors the TAK plugin-suite convention (`atak-gradle-takdev`):
 2. Provide the ATAK SDK. Either:
    - set `takrepo.url` / `takrepo.user` / `takrepo.password` in `local.properties` (TAK Maven
      repo), **or**
-   - drop the ATAK-CIV **5.6.0** SDK `main.jar` somewhere and point `atak.sdk.path` at its
-     directory in `local.properties`.
-3. `atak-gradle-takdev.jar` is bundled at `buildtools/atak-gradle-takdev.jar`; override with
-   `takdev.plugin` in `local.properties` if needed.
+   - download the ATAK-CIV **5.6.0** SDK from [tak.gov](https://tak.gov), unzip it, and set
+     `atak.sdk.path` in `local.properties` to that folder.
+3. The TAK build tools (`atak-gradle-takdev.jar`) come from that same SDK folder. If yours are somewhere
+   else, set `takdev.plugin` in `local.properties` to the jar.
 
 ```bash
 # debug APK
@@ -81,8 +81,8 @@ Output APKs are named `ATAK-Plugin-WMDPlotter-<version>-ATAK-5.6-<buildType>.apk
 `app/build/outputs/apk/`.
 
 A GitHub Actions workflow that builds the CIV debug APK is provided in
-[`workflows/build.yml`](workflows/build.yml); it expects the SDK `main.jar` attached to a
-`sdk-artifacts` release (see the workflow comments).
+[`workflows/build.yml`](workflows/build.yml); it reads the SDK files from a private repository
+of yours (see the workflow comments).
 
 ---
 
