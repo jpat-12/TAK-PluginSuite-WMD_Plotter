@@ -7,6 +7,16 @@ will spread: chemical plumes, explosions, radiation, tank fires, dense gas, smok
 here connect to **your WMD Plotter server** and draw its current zones on the map in ATAK, WinTAK or CloudTAK, so
 nobody has to pass files around.
 
+## What it looks like
+
+![An ATAK map with a chemical plume in yellow, orange and red and a round blast zone, next to the WMD Plotter panel with the server address, feed token, Fetch and plot overlays, Remove zones and Auto-refresh](docs/images/atak-zones.png)
+
+*ATAK, simulated: the plugin's real panel with a made-up map, server and hazard zones.*
+
+![A CloudTAK map with the same zones, next to the WMD Plotter panel, which lists each zone with a color and a checkbox for each group](docs/images/cloudtak-zones.png)
+
+*CloudTAK, made-up data: the panel lists every zone and lets you hide a group.*
+
 **New to TAK?** TAK (Team Awareness Kit) is a family of map apps that show a team where everyone is. **ATAK** is the
 Android app, **WinTAK** the Windows one and **CloudTAK** the one that runs in a web browser. A **plugin** is an add-on that runs inside them.
 
