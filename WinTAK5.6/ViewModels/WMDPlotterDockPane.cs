@@ -43,6 +43,9 @@ namespace WMDPlotter.ViewModels
         private readonly WmdPlotterSettings _settings;
         private Timer _refreshTimer;
         private readonly List<string> _postedUids = new List<string>();
+        private List<HazardShape> _plotted = new List<HazardShape>();
+        private DateTime _lastUpdate;
+        private bool _shownAsOld;
         private int _busy; // 0/1 guard so overlapping refresh ticks don't stack
 
         [ImportingConstructor]
@@ -164,17 +167,45 @@ namespace WMDPlotter.ViewModels
                         try { PostShape(shape, plotted); plotted++; }
                         catch { /* skip a malformed shape, keep plotting the rest */ }
                     }
+                    _plotted = shapes;
+                    _lastUpdate = DateTime.Now;
+                    _shownAsOld = false;
                     StatusText = "Plotted " + plotted + " hazard shape(s).";
                 });
             }
             catch (Exception e)
             {
-                StatusText = "Fetch failed — " + (e.InnerException?.Message ?? e.Message);
+                StatusText = "Fetch failed — " + (e.InnerException?.Message ?? e.Message)
+                    + MarkOldZones(e is NoZonesException);
             }
             finally
             {
                 Interlocked.Exchange(ref _busy, 0);
             }
+        }
+
+        /// <summary>After a failed fetch, redraw the zones as old if they no longer count as current.
+        /// Returns what to add to the error message.</summary>
+        private string MarkOldZones(bool noZones)
+        {
+            if (_plotted.Count == 0) return "";
+            if (!_shownAsOld)
+            {
+                if (!noZones && !HazardShape.IsOutOfDate(_lastUpdate, DateTime.Now,
+                        Math.Max(MinIntervalSeconds, IntervalSeconds))) return "";
+                var shapes = _plotted;
+                RunOnUi(() =>
+                {
+                    RemovePosted();
+                    for (int i = 0; i < shapes.Count; i++)
+                    {
+                        try { PostShape(shapes[i].AsOld(_lastUpdate), i); }
+                        catch { /* skip a malformed shape, keep plotting the rest */ }
+                    }
+                });
+                _shownAsOld = true;
+            }
+            return " The gray zones on the map are OLD. Use Clear plotted overlays if they no longer apply.";
         }
 
         // ── Per-server certificate pinning ──────────────────────────────────────────
@@ -239,6 +270,12 @@ namespace WMDPlotter.ViewModels
         }
 
         private void ClearOverlays()
+        {
+            _plotted = new List<HazardShape>();
+            RemovePosted();
+        }
+
+        private void RemovePosted()
         {
             RunOnUi(() =>
             {

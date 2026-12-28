@@ -28,7 +28,12 @@ import com.atakmap.android.wmdplotter.plugin.R;
 import com.atakmap.spatial.file.KmlFileSpatialDb;
 
 import java.io.File;
+import java.io.FileReader;
 import java.io.FileWriter;
+import java.io.IOException;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -64,6 +69,9 @@ public class WmdPlotterDropDownReceiver extends DropDownReceiver
     private static final String PREF_CERT_PIN_PREFIX = "cert_pin.";
     private static final String PREF_AUTO_REFRESH = "auto_refresh";
     private static final String PREF_INTERVAL_SEC = "interval_sec";
+    /** Whether this plugin's zones are on the map, and when the server last sent them. */
+    private static final String PREF_DRAWN        = "zones_drawn";
+    private static final String PREF_UPDATED_AT   = "zones_updated_at";
 
     private static final int MIN_INTERVAL_SEC = 15;
     private static final int DEFAULT_INTERVAL_SEC = 60;
@@ -76,6 +84,8 @@ public class WmdPlotterDropDownReceiver extends DropDownReceiver
     private ScheduledFuture<?> refreshTask;
     /** Set while a fetch runs, so a slow server can't queue up auto-refreshes behind it. */
     private final AtomicBoolean fetching = new AtomicBoolean();
+    /** Last refresh error shown as a toast, so the same one isn't shown at every refresh. */
+    private volatile String lastProblem;
 
     private final View mainView;
     private EditText etServer;
@@ -140,6 +150,7 @@ public class WmdPlotterDropDownReceiver extends DropDownReceiver
         btnTest.setOnClickListener(v -> testConnection());
         btnFetch.setOnClickListener(v -> fetchAndPlot(false));
         btnDownload.setOnClickListener(v -> importFromServer());
+        mainView.findViewById(R.id.btn_remove).setOnClickListener(v -> removeZones());
 
         cbPinCert.setOnCheckedChangeListener((buttonView, isChecked) -> {
             if (syncingPinBox) return;
@@ -182,6 +193,7 @@ public class WmdPlotterDropDownReceiver extends DropDownReceiver
         final String base = currentBase();
         final String token = etToken.getText().toString().trim();
         final String pin = pinFor(base);
+        final int interval = readInterval();
 
         if (base.isEmpty()) { setStatus("Enter a server URL first."); return; }
         if (token.isEmpty()) { setStatus("Enter a feed token (Export → Google Earth in WMD Plotter)."); return; }
@@ -194,19 +206,59 @@ public class WmdPlotterDropDownReceiver extends DropDownReceiver
                 String kml = client.fetchLiveKml(base, token);
                 File out = writeKml(kml);
                 importKml(out);
+                lastProblem = null;
+                prefs.edit().putBoolean(PREF_DRAWN, true)
+                        .putLong(PREF_UPDATED_AT, System.currentTimeMillis()).apply();
                 postStatus("Plotted overlays — imported " + out.getName()
                         + " (" + kml.length() + " bytes)");
             } catch (Exception e) {
                 Log.w(TAG, "fetch/plot failed", e);
-                postStatus("Fetch failed — " + safeMsg(e));
-                if (silent) {
+                String problem = safeMsg(e) + markOldZones(
+                        e instanceof WmdPlotterClient.NoZonesException, interval);
+                postStatus("Fetch failed — " + problem);
+                if (silent && !problem.equals(lastProblem)) {
                     // Auto-refresh hit an error; leave it running but surface it once.
-                    postToast("WMD Plotter refresh failed: " + safeMsg(e));
+                    postToast("WMD Plotter refresh failed: " + problem);
                 }
+                lastProblem = problem;
             } finally {
                 fetching.set(false);
             }
         });
+    }
+
+    /**
+     * After a failed fetch, redraw the zones as old if they no longer count as current.
+     * Returns what to add to the error message.
+     */
+    private String markOldZones(boolean noZones, int intervalSec) {
+        File file = overlayFile();
+        if (!prefs.getBoolean(PREF_DRAWN, true) || !file.isFile()) return "";
+        // Versions before 1.0.3 kept no time; the file was written at the last update.
+        long updated = prefs.getLong(PREF_UPDATED_AT, file.lastModified());
+        try {
+            String kml = readKml(file);
+            if (!OldZones.isMarked(kml)) {
+                if (!noZones && !OldZones.isOutOfDate(updated, System.currentTimeMillis(), intervalSec)) {
+                    return "";
+                }
+                String when = new SimpleDateFormat("d MMM HH:mm", Locale.US).format(new Date(updated));
+                importKml(writeKml(OldZones.mark(kml, when)));
+            }
+            return " The gray zones on the map are OLD. Use Remove zones if they no longer apply.";
+        } catch (Exception e) {
+            Log.w(TAG, "could not mark the zones as old", e);
+            return " The zones on the map are OLD.";
+        }
+    }
+
+    private void removeZones() {
+        Intent i = overlayIntent(ImportExportMapComponent.ACTION_DELETE_DATA, overlayFile());
+        AtakBroadcast.getInstance().sendBroadcast(i);
+        prefs.edit().putBoolean(PREF_DRAWN, false).apply();
+        setStatus(cbAuto.isChecked()
+                ? "Zones removed. Auto-refresh draws them again if the server still has them."
+                : "Zones removed.");
     }
 
     /** Import the data package behind the pasted link, or the server's own export if no link. */
@@ -349,21 +401,39 @@ public class WmdPlotterDropDownReceiver extends DropDownReceiver
     }
 
     private File writeKml(String kml) throws Exception {
-        File out = new File(importDir(), "wmd_overlay.kml");
+        File out = overlayFile();
         try (FileWriter w = new FileWriter(out, false)) {
             w.write(kml);
         }
         return out;
     }
 
+    private static String readKml(File file) throws IOException {
+        StringBuilder text = new StringBuilder();
+        try (FileReader r = new FileReader(file)) {
+            char[] buf = new char[8192];
+            for (int n = r.read(buf); n != -1; n = r.read(buf)) text.append(buf, 0, n);
+        }
+        return text.toString();
+    }
+
+    private File overlayFile() {
+        return new File(importDir(), "wmd_overlay.kml");
+    }
+
     private void importKml(File file) {
-        Intent i = new Intent(ImportExportMapComponent.ACTION_IMPORT_DATA);
+        Intent i = overlayIntent(ImportExportMapComponent.ACTION_IMPORT_DATA, file);
+        i.putExtra(ImportReceiver.EXTRA_SHOW_NOTIFICATIONS, false);
+        AtakBroadcast.getInstance().sendBroadcast(i);
+    }
+
+    private static Intent overlayIntent(String action, File file) {
+        Intent i = new Intent(action);
         i.putExtra(ImportReceiver.EXTRA_CONTENT, KmlFileSpatialDb.KML_CONTENT_TYPE);
         i.putExtra(ImportReceiver.EXTRA_MIME_TYPE, KmlFileSpatialDb.KML_FILE_MIME_TYPE);
         // Always the same file, so ATAK updates the existing overlay and zones don't stack up.
         i.putExtra(ImportReceiver.EXTRA_URI, Uri.fromFile(file).toString());
-        i.putExtra(ImportReceiver.EXTRA_SHOW_NOTIFICATIONS, false);
-        AtakBroadcast.getInstance().sendBroadcast(i);
+        return i;
     }
 
     /** Same request ATAK's own Import Manager makes; ATAK recognises the package by its manifest. */

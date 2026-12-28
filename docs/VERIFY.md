@@ -45,14 +45,22 @@ Version 1.0.2 fixed the names the plugin uses to ask ATAK to import. Versions up
 | 3.3 | Add a blast model | It appears next to the plume |
 | 3.4 | Close the panel, change the wind again | The map still updates |
 | 3.5 | Turn the phone screen off for 5 minutes, then on | The next refresh works. No pile-up of requests on the server |
-| 3.6 | Turn on airplane mode for a minute, then off | A "refresh failed" message, the zones stay, then it recovers by itself |
+| 3.6 | Turn on airplane mode for a minute, then off | A "refresh failed" message, the zones stay in color, then it recovers by itself |
 | 3.7 | Quit ATAK with the box ticked, start it again | The box is ticked **and** the map updates without touching it |
 | 3.8 | Untick it, change the wind | Nothing changes on ATAK |
 | 3.9 | Leave it on for 30 minutes | ATAK stays responsive. Note battery use |
 
-**Known limit:** if the scenario is cleared in WMD Plotter, or that server restarts, ATAK keeps the
-last zones and shows "No overlays yet". Nothing on the map marks them as old. Remove them by hand in
-Overlay Manager. (The CloudTAK version does mark them.)
+Zones that are no longer live must never look current (version 1.0.3):
+
+| # | Do | Expect |
+|---|---|---|
+| 3.10 | With a plume on the map, clear the scenario in WMD Plotter | At the next refresh the zones turn **gray**, their names start with "OLD, last update …", and the status says so |
+| 3.11 | Run the scenario again | The zones get their colors and names back |
+| 3.12 | Airplane mode for 3 minutes, refresh every 15 s | The zones turn gray after about 90 seconds, then recover |
+| 3.13 | Enter a wrong token | "does not recognise this feed token". The zones stay, and turn gray once they are out of date |
+| 3.14 | Tap **Remove zones** | They leave the map and Overlay Manager. With auto-refresh on they come back only if the server still has them |
+
+The server gives the same answer after it restarts, so old zones are never taken off by themselves.
 
 ## 4. ATAK: data package
 

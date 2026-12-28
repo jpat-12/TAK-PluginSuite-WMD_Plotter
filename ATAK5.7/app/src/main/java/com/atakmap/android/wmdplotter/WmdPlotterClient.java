@@ -13,6 +13,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
+import java.util.Locale;
 
 import javax.net.ssl.HostnameVerifier;
 import javax.net.ssl.HttpsURLConnection;
@@ -73,6 +74,11 @@ final class WmdPlotterClient {
             this.subject = subject;
             this.error = error;
         }
+    }
+
+    /** The feed is valid but holds no zones now. */
+    static final class NoZonesException extends IOException {
+        NoZonesException(String message) { super(message); }
     }
 
     /** Result of a health probe. */
@@ -153,8 +159,13 @@ final class WmdPlotterClient {
             conn.setRequestProperty("Accept", "application/vnd.google-earth.kml+xml");
             int code = conn.getResponseCode();
             if (code == 404) {
-                throw new IOException("No overlays yet, or the feed token is invalid. "
-                        + "Run a model in WMD Plotter and copy a fresh feed link.");
+                // Same status for both; only the text tells an empty feed from a bad token.
+                if (readBody(conn).toLowerCase(Locale.ROOT).contains("no overlays")) {
+                    throw new NoZonesException("WMD Plotter has no zones for this feed now: "
+                            + "the scenario was cleared, or the server restarted.");
+                }
+                throw new IOException("WMD Plotter does not recognise this feed token. "
+                        + "Copy a fresh feed link from it.");
             }
             if (code == 410) {
                 throw new IOException("This feed link was retired by the server. "

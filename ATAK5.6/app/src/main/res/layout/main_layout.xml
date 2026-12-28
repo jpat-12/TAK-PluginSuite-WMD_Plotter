@@ -119,6 +119,14 @@
                 android:layout_marginTop="@dimen/fl_space_sm"
                 android:text="Fetch &amp; plot overlays" />
 
+            <Button
+                android:id="@+id/btn_remove"
+                style="@style/FL.Button.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/fl_space_sm"
+                android:text="Remove zones" />
+
             <TextView
                 style="@style/FL.Text.Hint"
                 android:layout_width="match_parent"

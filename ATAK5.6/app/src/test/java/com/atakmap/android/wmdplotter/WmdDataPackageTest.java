@@ -128,6 +128,26 @@ public class WmdDataPackageTest {
         assertDownloadFails(200, "/export/tak-dp", "login page");   // an HTML page with status 200
     }
 
+    // ── live feed ────────────────────────────────────────────────────────────
+
+    /** The server answers 404 to both; the texts are WMD Plotter's own. */
+    @Test public void tellsAnEmptyFeedFromABadToken() throws Exception {
+        IOException empty = liveFeedError("{\"detail\":\"No overlays computed yet. Run a scenario first.\"}");
+        assertTrue(empty.toString(), empty instanceof WmdPlotterClient.NoZonesException);
+        IOException badToken = liveFeedError("{\"detail\":\"Invalid or expired feed link.\"}");
+        assertFalse(badToken.toString(), badToken instanceof WmdPlotterClient.NoZonesException);
+        assertTrue(badToken.getMessage(), badToken.getMessage().contains("feed token"));
+    }
+
+    private static IOException liveFeedError(String body) throws Exception {
+        try (OneReply server = new OneReply(404, null, body.getBytes(StandardCharsets.UTF_8))) {
+            new WmdPlotterClient(null).fetchLiveKml(server.base(), "abc");
+        } catch (IOException e) {
+            return e;
+        }
+        throw new AssertionError("expected a failure");
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
 
     private void assertDownloadFails(int status, String path, String why) throws Exception {

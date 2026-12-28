@@ -81,7 +81,7 @@ msbuild WMDPlotter.sln /p:Configuration=Release /p:Platform=x64   # produces the
 
 - **Debug** copies the DLL into `D:\Apps57\Plugins\` (edit `PluginDir` in the `.csproj` to match
   your install) for live testing.
-- **Release** runs `build-wpk.py` to emit `bin\Release\WMDPlotter-1.0.2-5.7.0.144.wpk`, which
+- **Release** runs `build-wpk.py` to emit `bin\Release\WMDPlotter-1.0.3-5.7.0.144.wpk`, which
   installs on any WinTAK 5.7 system via **Plugins → Plugin Manager → Import**.
 
 `TakSdkVersion` in `Properties/AssemblyInfo.cs` and `sdkVersion` in `MANIFEST.xml` must match
