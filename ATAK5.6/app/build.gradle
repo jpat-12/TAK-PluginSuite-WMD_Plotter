@@ -228,9 +228,9 @@ android {
 
     applicationVariants.all { variant ->
         variant.outputs.all {
-            // e.g. ATAK-Plugin-WMDPlotter-2.6.18-ATAK-5.6-release — to match the naming
+            // e.g. ATAK-Plugin-WMDPlotter-2.6.18-ATAK-5.6-civ-release — to match the naming
             // TAK Product Center's submission pipeline expects for release artifacts.
-            outputFileName = "ATAK-Plugin-WMDPlotter-${PLUGIN_VERSION}-ATAK-${atakMajorMinor()}-${variant.buildType.name}.apk"
+            outputFileName = "ATAK-Plugin-WMDPlotter-${PLUGIN_VERSION}-ATAK-${atakMajorMinor()}-${variant.flavorName}-${variant.buildType.name}.apk"
         }
     }
 
