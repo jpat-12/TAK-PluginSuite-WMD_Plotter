@@ -1,0 +1,25 @@
+# Private files, SDK files and builds that must never be committed
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+credentials.json
+*.har
+*.pcap
+local.properties
+main.jar
+atak-gradle-takdev.jar
+*.apk
+*.aab
+*.wpk
+WinTAK*.dll
+*.snk
+node_modules/
+CoreConfig.xml
+.DS_Store
+Thumbs.db

@@ -13,6 +13,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
+import java.util.Locale;
 
 import javax.net.ssl.HostnameVerifier;
 import javax.net.ssl.HttpsURLConnection;
@@ -32,9 +33,12 @@ import javax.net.ssl.TrustManager;
  *       the per-user feed token issued by the web app (Export &rarr; Google Earth). The
  *       token is the credential, so no session cookie is needed — the same reason it works
  *       for Google Earth.</li>
- *   <li>{@code GET /export/tak-dp} — a TAK Data Package (.zip). Requires a browser session,
- *       so it is only reachable when the server allows it for the caller; failures are
- *       surfaced to the user rather than thrown.</li>
+ *   <li>{@code GET /kml/pkg/{token}.kmz} — a TAK Data Package made by "Push to TAK" in the web
+ *       app. The token in the link is the credential, so it needs no login; it expires after
+ *       about an hour.</li>
+ *   <li>{@code GET /export/tak-dp} — the caller's current overlays as a TAK Data Package. A
+ *       stock server wants a browser session here, so this only works where the server's
+ *       administrator allows it without one.</li>
  * </ul>
  *
  * <p>Networking uses {@link HttpURLConnection} only — no third-party HTTP dependency. Standard
@@ -70,6 +74,11 @@ final class WmdPlotterClient {
             this.subject = subject;
             this.error = error;
         }
+    }
+
+    /** The feed is valid but holds no zones now. */
+    static final class NoZonesException extends IOException {
+        NoZonesException(String message) { super(message); }
     }
 
     /** Result of a health probe. */
@@ -150,8 +159,13 @@ final class WmdPlotterClient {
             conn.setRequestProperty("Accept", "application/vnd.google-earth.kml+xml");
             int code = conn.getResponseCode();
             if (code == 404) {
-                throw new IOException("No overlays yet, or the feed token is invalid. "
-                        + "Run a model in WMD Plotter and copy a fresh feed link.");
+                // Same status for both; only the text tells an empty feed from a bad token.
+                if (readBody(conn).toLowerCase(Locale.ROOT).contains("no overlays")) {
+                    throw new NoZonesException("WMD Plotter has no zones for this feed now: "
+                            + "the scenario was cleared, or the server restarted.");
+                }
+                throw new IOException("WMD Plotter does not recognise this feed token. "
+                        + "Copy a fresh feed link from it.");
             }
             if (code == 410) {
                 throw new IOException("This feed link was retired by the server. "
@@ -171,40 +185,53 @@ final class WmdPlotterClient {
     }
 
     /**
-     * Download the TAK Data Package (.zip) to {@code dest}. Returns the number of bytes written.
-     * Requires the server to authorize the request (browser-session gated); a non-200 is thrown
-     * with the server's status so the caller can explain it.
+     * Download a TAK Data Package into {@code dir} and check it (see {@link WmdDataPackage}).
+     * Returns the saved file; nothing is left on disk when this throws.
+     *
+     * @param url a package link, or {@code base + "/export/tak-dp"}
      */
-    long downloadDataPackage(String base, File dest) throws IOException {
-        String url = base + "/export/tak-dp";
+    File downloadDataPackage(String url, File dir) throws IOException {
+        boolean fromLink = WmdDataPackage.isPackageLink(url);
         HttpURLConnection conn = null;
+        File dest = null;
+        boolean ok = false;
         try {
             conn = open(url);
-            conn.setRequestProperty("Accept", "application/zip");
+            conn.setRequestProperty("Accept", "application/zip, application/vnd.google-earth.kmz");
             int code = conn.getResponseCode();
             if (code == 401 || code == 403) {
-                throw new IOException("The server requires a login for data-package export "
-                        + "(HTTP " + code + "). Use Fetch & Plot with a feed token instead.");
+                throw new IOException("This server needs a login for data packages (HTTP " + code
+                        + "). Paste a package link from Push to TAK, or use Fetch & plot.");
             }
             if (code == 404) {
-                throw new IOException("No overlays computed yet on the server.");
+                throw new IOException(fromLink
+                        ? "This package link has expired. Push to TAK again to get a new one."
+                        : "No overlays computed yet on the server.");
             }
             if (code != 200) {
-                throw new IOException("HTTP " + code + " from /export/tak-dp");
+                throw new IOException("HTTP " + code + " downloading the data package");
             }
+            dest = new File(dir, WmdDataPackage.fileNameFrom(conn.getHeaderField("Content-Disposition")));
             long total = 0;
             try (InputStream in = conn.getInputStream();
                  FileOutputStream out = new FileOutputStream(dest)) {
                 byte[] buf = new byte[8192];
                 int r;
                 while ((r = in.read(buf)) != -1) {
-                    out.write(buf, 0, r);
                     total += r;
+                    if (total > WmdDataPackage.MAX_ZIP_BYTES) {
+                        throw new IOException("The data package is too large.");
+                    }
+                    out.write(buf, 0, r);
                 }
             }
-            return total;
+            WmdDataPackage.check(dest);
+            ok = true;
+            return dest;
         } finally {
             if (conn != null) conn.disconnect();
+            //noinspection ResultOfMethodCallIgnored
+            if (!ok && dest != null) dest.delete();
         }
     }
 
