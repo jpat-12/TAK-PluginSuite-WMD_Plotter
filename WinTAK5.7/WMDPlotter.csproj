@@ -169,7 +169,7 @@
   -->
   <PropertyGroup>
     <WpkVersion>1.0.3</WpkVersion>
-    <WpkName>WMDPlotter-$(WpkVersion)-5.7.0.144</WpkName>
+    <WpkName>WinTAK-Plugin-WMDPlotter-$(WpkVersion)-5.7-civ-release</WpkName>
     <WpkOut>$(OutputPath)$(WpkName).wpk</WpkOut>
   </PropertyGroup>
 

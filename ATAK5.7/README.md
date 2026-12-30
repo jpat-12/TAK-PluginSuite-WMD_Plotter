@@ -77,7 +77,7 @@ The build mirrors the TAK plugin-suite convention (`atak-gradle-takdev`):
 ./gradlew testCivDebugUnitTest
 ```
 
-Output APKs are named `ATAK-Plugin-WMDPlotter-<version>-ATAK-5.7-<buildType>.apk` under
+Output APKs are named `ATAK-Plugin-WMDPlotter-<version>-ATAK-5.7-civ-<buildType>.apk` under
 `app/build/outputs/apk/`.
 
 A GitHub Actions workflow that builds the CIV debug APK is provided in
